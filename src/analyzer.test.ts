@@ -19,4 +19,8 @@ describe("local URL analysis", () => {
     expect(
       analyze("https://example.com/ls/click?upn=" + "a".repeat(600)).signals.map((s) => s.id),
     ).toEqual(["long", "redirect"]));
+  it("detects redirect query parameters", () =>
+    expect(
+      analyze("https://example.com/?target=https://other.example").signals.map((s) => s.id),
+    ).toContain("redirect"));
 });
