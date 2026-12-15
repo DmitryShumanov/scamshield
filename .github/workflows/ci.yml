@@ -13,9 +13,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+          cache: npm
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+        run: npm ci
       - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
@@ -25,7 +25,3 @@ jobs:
         with:
           name: scamshield-chromium
           path: scamshield.zip
-      - uses: actions/upload-artifact@v6
-        with:
-          name: dependency-lockfile
-          path: package-lock.json
