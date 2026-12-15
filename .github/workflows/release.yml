@@ -1,0 +1,31 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm run build
+      - name: Validate version
+        run: node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json")); const m=JSON.parse(fs.readFileSync("dist/manifest.json")); if ("v"+p.version!==process.env.GITHUB_REF_NAME || p.version!==m.version) process.exit(1)'
+      - run: cd dist && zip -r ../scamshield.zip .
+      - run: sha256sum scamshield.zip > scamshield.zip.sha256
+      - run: gh release create "$GITHUB_REF_NAME" scamshield.zip scamshield.zip.sha256 --verify-tag --generate-notes --draft
+        env:
+          GH_TOKEN: ${{ github.token }}
