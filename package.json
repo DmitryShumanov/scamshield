@@ -12,7 +12,7 @@
     "coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@types/chrome": "^0.0.287",
+    "@types/chrome": "^0.3.10",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "9.39.5",
     "prettier": "3.10.3",
