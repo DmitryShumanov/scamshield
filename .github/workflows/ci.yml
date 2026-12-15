@@ -1,8 +1,12 @@
 name: Extension CI
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main]
   pull_request:
+    branches: [main]
+concurrency:
+  group: extension-ci-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -30,3 +34,4 @@ jobs:
         with:
           name: scamshield-chromium
           path: scamshield.zip
+          retention-days: 7
