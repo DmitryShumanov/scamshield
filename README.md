@@ -17,6 +17,7 @@ Everything runs locally. ScamShield never opens the link and sends nothing anywh
 | Check | Example | Result |
 | --- | --- | --- |
 | Brand domain used as a subdomain | `paypal.com.secure-login.xyz` | Warning |
+| Brand domain running into the real one | `olx.pl-oferta1234.shop` | Warning |
 | Lookalike characters | `paypa1.com`, `rnicrosoft.com`, Cyrillic letters | Warning |
 | Brand name next to words like “login” | `secure-paypal-login.top` | Warning |
 | Login information hiding the host | `https://paypal.com@other.example` | Warning |
@@ -27,7 +28,9 @@ Everything runs locally. ScamShield never opens the link and sends nothing anywh
 
 Warnings and notices change the verdict. Info items only add context. The popup always shows the registrable domain in bold, because that is the part that tells you who runs the site.
 
-Known limits: brands outside [the list](src/brands.ts), brand names that appear only in the path, and deceptive sites with ordinary names are not detected. Some are tracked as `KNOWN_MISSES` in [the fixtures](src/fixtures.ts).
+Brands come from lists for [global services](src/brands/global.ts), [Romania](src/brands/ro.ts), [Moldova](src/brands/md.ts), [Ukraine](src/brands/ua.ts) and [Poland](src/brands/pl.ts). All lists are always active. The interface follows the browser language: English, Romanian, Ukrainian, Polish or Russian.
+
+Known limits: brands outside these lists, brand names that appear only in the path, and deceptive sites with ordinary names are not detected. Some are tracked as `KNOWN_MISSES` in [the fixtures](src/fixtures.ts).
 
 ## Try it
 

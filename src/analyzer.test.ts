@@ -56,9 +56,13 @@ describe("signals", () => {
   it("detects IP and HTTP", () => expect(ids("http://127.0.0.1")).toEqual(["http", "ip"]));
   it("mentions brands in subdomains without alarm", () =>
     expect(ids("https://github.example.com/")).toEqual(["brand-subdomain"]));
+  it("treats a regional brand in a subdomain as unusual", () =>
+    expect(analyze("https://ukrposhta.example.com/").signals).toEqual([
+      { id: "brand-subdomain", severity: "notice", brand: "Укрпошта", domain: "example.com" },
+    ]));
   it("treats long tracking links as tracking, not fraud", () =>
     expect(ids("https://example.com/ls/click?upn=" + "a".repeat(600))).toEqual([
-      "redirect",
+      "redirect-hidden",
       "long",
     ]));
   it("puts the most serious signal first", () =>
@@ -71,7 +75,7 @@ describe("signals", () => {
       "https://example.com/?url=https://ok.example&next=https://paypa1.com",
     ).signals;
     expect(signal?.id).toBe("redirect-suspicious");
-    expect(signal?.explanation).toContain("paypa1.com");
+    expect(signal?.domain).toBe("paypa1.com");
   });
   it("ignores malformed redirect targets", () =>
     expect(ids("https://example.com/?url=https://[bad")).toEqual([]));

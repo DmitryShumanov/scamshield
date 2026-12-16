@@ -1,30 +1,16 @@
-export type Brand = {
-  name: string;
-  /** Lowercase words that identify the brand inside a hostname. */
-  tokens: string[];
-  /** Registrable domains known to belong to the brand. */
-  domains: string[];
-  /**
-   * The token is an ordinary word or very short ("apple", "dhl"), so it only counts as a whole
-   * word, and only next to something else suspicious.
-   */
-  commonWord?: boolean;
-  /** The brand runs many country sites, so the bare name under a country TLD is expected. */
-  countryDomains?: boolean;
-};
+import type { Brand } from "./types";
 
-/**
- * Frequently impersonated brands. Deliberately short: each entry needs its legitimate domains
- * listed, otherwise real sites get flagged. Add fixtures for both sides when extending it.
- */
-export const BRANDS: Brand[] = [
+/** Brands impersonated everywhere. */
+export const GLOBAL: Brand[] = [
   {
     name: "PayPal",
+    integrates: true,
     tokens: ["paypal"],
     domains: ["paypal.com", "paypal.me", "paypalobjects.com", "paypal-community.com"],
   },
   {
     name: "Google",
+    integrates: true,
     tokens: ["google"],
     domains: [
       "google.com",
@@ -44,6 +30,7 @@ export const BRANDS: Brand[] = [
   },
   {
     name: "Microsoft",
+    integrates: true,
     tokens: ["microsoft"],
     domains: [
       "microsoft.com",
@@ -71,15 +58,22 @@ export const BRANDS: Brand[] = [
   },
   {
     name: "Facebook",
+    integrates: true,
     tokens: ["facebook"],
     domains: ["facebook.com", "facebook.net", "facebookmail.com"],
   },
   {
     name: "Instagram",
+    integrates: true,
     tokens: ["instagram"],
     domains: ["instagram.com", "cdninstagram.com"],
   },
-  { name: "WhatsApp", tokens: ["whatsapp"], domains: ["whatsapp.com", "whatsapp.net"] },
+  {
+    name: "WhatsApp",
+    integrates: true,
+    tokens: ["whatsapp"],
+    domains: ["whatsapp.com", "whatsapp.net"],
+  },
   {
     name: "Telegram",
     tokens: ["telegram"],
@@ -92,9 +86,10 @@ export const BRANDS: Brand[] = [
     domains: ["discord.com", "discord.gg", "discordapp.com", "discordstatus.com"],
     commonWord: true,
   },
-  { name: "LinkedIn", tokens: ["linkedin"], domains: ["linkedin.com"] },
+  { name: "LinkedIn", integrates: true, tokens: ["linkedin"], domains: ["linkedin.com"] },
   {
     name: "GitHub",
+    integrates: true,
     tokens: ["github"],
     // github.io is left out on purpose: anyone can publish there.
     domains: [
@@ -109,6 +104,7 @@ export const BRANDS: Brand[] = [
   },
   {
     name: "Netflix",
+    integrates: true,
     tokens: ["netflix"],
     domains: ["netflix.com", "netflix.net", "netflixtechblog.com"],
   },
@@ -133,81 +129,11 @@ export const BRANDS: Brand[] = [
     domains: ["booking.com"],
     commonWord: true,
   },
-  { name: "DHL", tokens: ["dhl"], domains: ["dhl.com", "dhl.de"], commonWord: true },
+  {
+    name: "DHL",
+    tokens: ["dhl"],
+    domains: ["dhl.com", "dhl.de"],
+    wholeWord: true,
+    countryDomains: true,
+  },
 ];
-
-/** Brand-owned domains where customers choose the subdomain, so other brands still matter. */
-export const CUSTOMER_SUBDOMAINS = new Set(["googleusercontent.com", "onmicrosoft.com"]);
-
-/** Real words and unrelated companies that sit one edit away from a brand name. */
-export const NOT_TYPOS = new Set([
-  "finance",
-  "goggle",
-  "goggles",
-  "goole",
-  "payal",
-  "paypay",
-  "revolt",
-]);
-
-/** Words that push a visitor to sign in, pay or act. Harmless alone, telling next to a brand. */
-export const LURE_WORDS = [
-  "account",
-  "accounts",
-  "alert",
-  "auth",
-  "billing",
-  "confirm",
-  "customer",
-  "help",
-  "invoice",
-  "login",
-  "logon",
-  "password",
-  "payment",
-  "payments",
-  "recovery",
-  "refund",
-  "secure",
-  "security",
-  "service",
-  "services",
-  "signin",
-  "support",
-  "unlock",
-  "update",
-  "verification",
-  "verify",
-  "wallet",
-];
-
-/** Two of these in one domain name are worth a notice even when no brand is mentioned. */
-export const STRONG_LURE_WORDS = new Set([
-  "account",
-  "confirm",
-  "login",
-  "password",
-  "secure",
-  "signin",
-  "unlock",
-  "update",
-  "verification",
-  "verify",
-  "wallet",
-]);
-
-export const SHORTENERS = new Set([
-  "bit.ly",
-  "cutt.ly",
-  "goo.gl",
-  "is.gd",
-  "ow.ly",
-  "rb.gy",
-  "rebrand.ly",
-  "shorturl.at",
-  "t.co",
-  "t.ly",
-  "tiny.cc",
-  "tinyurl.com",
-  "v.gd",
-]);

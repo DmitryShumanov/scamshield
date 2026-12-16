@@ -1,11 +1,32 @@
 import { parse } from "tldts";
-import { SHORTENERS, STRONG_LURE_WORDS } from "./brands";
+import { SHORTENERS, STRONG_LURE_WORDS } from "./brands/words";
 import { findImpersonation, type Impersonation } from "./impersonation";
 import { decodeLabel, mixesScripts } from "./text";
 
 /** `info` is context and never changes the verdict. */
 export type Severity = "info" | "notice" | "warning";
-export type Signal = { id: string; severity: Severity; explanation: string };
+/** Language-neutral: `explain` in ./i18n turns a signal into text. */
+export type Signal = { id: SignalId; severity: Severity } & SignalDetails;
+export type SignalDetails = { brand?: string; domain?: string };
+export type SignalId =
+  | "http"
+  | "userinfo"
+  | "brand-embedded"
+  | "brand-lookalike"
+  | "brand-lure"
+  | "brand-typo"
+  | "brand-mention"
+  | "brand-subdomain"
+  | "mixed-scripts"
+  | "idn"
+  | "ip"
+  | "lure-words"
+  | "shortener"
+  | "long"
+  | "redirect"
+  | "redirect-suspicious"
+  | "redirect-hidden"
+  | "redirect-possible";
 export type Destination = {
   /** Hostname split so the interface can emphasise the part that identifies the owner. */
   prefix: string;
@@ -105,45 +126,17 @@ function externalRedirects(url: URL, domain: string): URL[] {
   return found;
 }
 
-function describeImpersonation({ brand, kind }: Impersonation, domain: string): Signal {
-  const owner = `The real domain is ${domain}`;
+function impersonationSeverity({ brand, kind }: Impersonation): Severity {
   switch (kind) {
     case "embedded":
-      return {
-        id: "brand-embedded",
-        severity: "warning",
-        explanation: `The address shows a ${brand} domain at the start, but that part is only a subdomain. ${owner}.`,
-      };
     case "lookalike":
-      return {
-        id: "brand-lookalike",
-        severity: "warning",
-        explanation: `The address uses characters that make it look like ${brand}. ${owner}.`,
-      };
     case "lure":
-      return {
-        id: "brand-lure",
-        severity: "warning",
-        explanation: `The address combines a name like ${brand} with words that urge you to sign in or act. ${owner}, which is not on our list of ${brand} domains.`,
-      };
+      return "warning";
     case "typo":
-      return {
-        id: "brand-typo",
-        severity: "notice",
-        explanation: `The domain is one character away from ${brand}. This can be a coincidence, so check the spelling.`,
-      };
     case "mention":
-      return {
-        id: "brand-mention",
-        severity: "notice",
-        explanation: `The domain contains the name ${brand} but is not on our list of ${brand} domains. Fan sites and partners do this too.`,
-      };
+      return "notice";
     case "subdomain":
-      return {
-        id: "brand-subdomain",
-        severity: "info",
-        explanation: `The address mentions ${brand}, but the site is run by the owner of ${domain}.`,
-      };
+      return brand.integrates ? "info" : "notice";
   }
 }
 
@@ -156,84 +149,42 @@ export function analyze(raw: string): Assessment {
 function assess(url: URL, followRedirects: boolean): Assessment {
   const host = inspectHost(url);
   const signals: Signal[] = [];
-  const add = (id: string, severity: Severity, explanation: string) =>
-    signals.push({ id, severity, explanation });
+  const add = (id: SignalId, severity: Severity, details: SignalDetails = {}) =>
+    signals.push({ id, severity, ...details });
 
-  if (url.protocol === "http:")
-    add("http", "notice", "This link uses HTTP, which does not itself encrypt the connection.");
-  if (url.username || url.password)
-    add(
-      "userinfo",
-      "warning",
-      `The text before the @ sign is login information, not the website. The link actually leads to ${host.hostname}.`,
-    );
+  if (url.protocol === "http:") add("http", "notice");
+  if (url.username || url.password) add("userinfo", "warning", { domain: host.hostname });
 
   const impersonation = host.parts && findImpersonation(host.parts);
-  if (impersonation) signals.push(describeImpersonation(impersonation, host.domain));
+  if (impersonation)
+    add(`brand-${impersonation.kind}`, impersonationSeverity(impersonation), {
+      brand: impersonation.brand.name,
+      domain: host.domain,
+    });
 
   if (host.unicode !== host.hostname) {
-    if (host.unicode.split(".").some(mixesScripts))
-      add(
-        "mixed-scripts",
-        "warning",
-        "The domain mixes letters from different alphabets that can look identical.",
-      );
-    else
-      add(
-        "idn",
-        "info",
-        "The domain uses internationalized characters. This is normal for many languages, but check the spelling.",
-      );
+    if (host.unicode.split(".").some(mixesScripts)) add("mixed-scripts", "warning");
+    else add("idn", "info");
   }
-  if (host.isIp) add("ip", "notice", "The address uses an IP number instead of a domain name.");
+  if (host.isIp) add("ip", "notice");
   if (
     !impersonation &&
     (host.parts?.name.split("-") ?? []).filter((word) => STRONG_LURE_WORDS.has(word)).length >= 2
   )
-    add(
-      "lure-words",
-      "notice",
-      "The domain name is built from words like “secure” and “login” and does not say who runs it.",
-    );
-  if (SHORTENERS.has(host.domain))
-    add(
-      "shortener",
-      "notice",
-      "This is a shortened link, so its final destination is hidden and has not been verified.",
-    );
-  if (url.href.length > 500)
-    add(
-      "long",
-      "info",
-      "This unusually long address is difficult to inspect. Legitimate tracking links can also be long.",
-    );
+    add("lure-words", "notice");
+  if (SHORTENERS.has(host.domain)) add("shortener", "notice");
+  if (url.href.length > 500) add("long", "info");
 
   if (followRedirects) {
     const targets = externalRedirects(url, host.domain);
     const bad = targets.find((target) => assess(target, false).status === "suspicious");
     const target = bad ?? targets[0];
-    if (target) {
-      const name = inspectHost(target).hostname;
-      if (bad)
-        add(
-          "redirect-suspicious",
-          "warning",
-          `This link may send you on to ${name}, an address that itself has strong warning signs.`,
-        );
-      else
-        add(
-          "redirect",
-          "notice",
-          `This link may send you on to a different site: ${name}. That site has not been checked.`,
-        );
-    } else if (/\/ls\/click(?:\/|$)/i.test(url.pathname))
-      add(
-        "redirect",
-        "notice",
-        "This is a click-tracking link. Its final destination is hidden and has not been verified.",
-      );
-    else if (/\/(?:redirect|out)(?:\/|$)/i.test(url.pathname))
-      add("redirect", "info", "This link may redirect elsewhere.");
+    if (target)
+      add(bad ? "redirect-suspicious" : "redirect", bad ? "warning" : "notice", {
+        domain: inspectHost(target).hostname,
+      });
+    else if (/\/ls\/click(?:\/|$)/i.test(url.pathname)) add("redirect-hidden", "notice");
+    else if (/\/(?:redirect|out)(?:\/|$)/i.test(url.pathname)) add("redirect-possible", "info");
   }
 
   const rank: Record<Severity, number> = { warning: 0, notice: 1, info: 2 };

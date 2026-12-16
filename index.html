@@ -8,24 +8,26 @@
   <body>
     <main>
       <h1><img src="/icons/icon-48.png" alt="" width="24" height="24" />ScamShield</h1>
-      <p>Inspect a link without opening it.</p>
+      <p data-text="tagline">Inspect a link without opening it.</p>
       <form id="form">
-        <label for="url">Website address</label
-        ><input id="url" type="text" required autocomplete="off" spellcheck="false" /><button>
+        <label for="url" data-text="inputLabel">Website address</label
+        ><input id="url" type="text" required autocomplete="off" spellcheck="false" /><button
+          data-text="button"
+        >
           Check link
         </button>
       </form>
       <section id="result" aria-live="polite">
-        <h2 id="status">Ready to check</h2>
+        <h2 id="status" data-text="ready">Ready to check</h2>
         <div id="destination" hidden>
-          <span class="caption">The website in this address is</span>
+          <span class="caption" data-text="destination">The website in this address is</span>
           <p id="host"></p>
           <p id="unicode" hidden></p>
         </div>
         <ul id="signals"></ul>
         <p id="advice"></p>
       </section>
-      <small>Local checks only. No result guarantees safety.</small>
+      <small data-text="disclaimer">Local checks only. No result guarantees safety.</small>
     </main>
     <script type="module" src="/src/popup.ts"></script>
   </body>

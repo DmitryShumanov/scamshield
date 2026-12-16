@@ -13,8 +13,8 @@
 
 - Email context and brand impersonation detection.
 - Privacy-preserving redirect analysis with explicit consent and isolation.
-- Localized interface and explanations.
-- Wider brand list, including regional banks and delivery services.
+- Native-speaker review of the Romanian, Ukrainian, Polish and Russian texts.
+- Brand lists for more countries.
 - Firefox support and accessibility testing.
 - Optional reputation and AI services after privacy and threat-model review.
 
