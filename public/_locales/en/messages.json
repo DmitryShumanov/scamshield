@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Inspect suspicious URL signals locally."
+  },
+  "action": {
+    "message": "Inspect this link"
+  }
+}
