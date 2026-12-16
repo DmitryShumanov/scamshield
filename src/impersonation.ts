@@ -26,8 +26,8 @@ export type Impersonation = { brand: Brand; kind: Kind };
 
 const words = (label: string) => label.split("-").filter(Boolean);
 /** Ignores digits, so "platnosc8512" still reads as "platnosc". */
-const hasLure = (parts: string[]) =>
-  parts.some((word) => LURE_WORDS.includes(word.replace(/\d+/g, "")));
+const LURES = new Set(LURE_WORDS);
+const hasLure = (parts: string[]) => parts.some((word) => LURES.has(word.replace(/\d+/g, "")));
 
 function isOfficial(brand: Brand, host: HostParts): boolean {
   const tld = host.suffix.split(".").at(-1) ?? "";
@@ -60,43 +60,72 @@ function embedsDomain(brand: Brand, host: HostParts): boolean {
   });
 }
 
-type Run = { text: string; rest: string[] };
+type Run = { text: string; rest: string[]; strict: string; loose: string };
+/** A hostname label prepared once, because every brand is compared with it. */
+type Label = { parts: string[]; runs: Run[]; squashed: Run };
 
-/** Neighbouring words read as one, so "nova-poshta-login" yields "novaposhta" plus "login". */
-function runs(parts: string[]): Run[] {
-  return parts.flatMap((_, start) =>
-    parts.slice(start).map((_, length) => ({
-      text: parts.slice(start, start + length + 1).join(""),
-      rest: [...parts.slice(0, start), ...parts.slice(start + length + 1)],
-    })),
-  );
+const MAX_RUN_WORDS = 4;
+const MAX_RUN_LENGTH = 24;
+
+/**
+ * Reads neighbouring words as one, so "nova-poshta-login" yields "novaposhta" plus "login".
+ * Runs longer than any brand are skipped to keep addresses full of hyphens cheap.
+ */
+function readLabel(label: string): Label {
+  const parts = words(label);
+  const run = (start: number, end: number): Run => {
+    const text = parts.slice(start, end).join("");
+    return {
+      text,
+      rest: [...parts.slice(0, start), ...parts.slice(end)],
+      strict: skeleton(text, false),
+      loose: skeleton(text, true),
+    };
+  };
+  const squashed = run(0, parts.length);
+  const runs = [squashed];
+  for (let start = 0; start < parts.length; start++) {
+    let length = 0;
+    for (let end = start + 1; end <= Math.min(parts.length, start + MAX_RUN_WORDS); end++) {
+      length += parts[end - 1]?.length ?? 0;
+      if (length > MAX_RUN_LENGTH) break;
+      if (end - start < parts.length) runs.push(run(start, end));
+    }
+  }
+  return { parts, runs, squashed };
 }
 
-function looksLike(found: Run[], token: string): boolean {
-  // Treating i and l as equal is too loose for short words: "appie" is not "apple".
-  const mergeIL = token.length >= 6;
-  const target = skeleton(token, mergeIL);
-  return (
-    token.length >= 5 &&
-    found.some(({ text }) => text !== token && skeleton(text, mergeIL) === target)
-  );
+/** Treating i and l as equal is too loose for short words: "appie" is not "apple". */
+const mergesIL = (token: string) => token.length >= 6;
+const shape = (run: Run, token: string) => (mergesIL(token) ? run.loose : run.strict);
+
+const tokenShapes = new Map<string, string>();
+function tokenShape(token: string): string {
+  let result = tokenShapes.get(token);
+  if (result === undefined) tokenShapes.set(token, (result = skeleton(token, mergesIL(token))));
+  return result;
+}
+
+function looksLike(runs: Run[], token: string): boolean {
+  if (token.length < 5) return false;
+  const target = tokenShape(token);
+  return runs.some((run) => run.text !== token && shape(run, token) === target);
 }
 
 function isGluedToLure(parts: string[], token: string): boolean {
-  return LURE_WORDS.some(
-    (lure) =>
-      parts.includes(token + lure) ||
+  return parts.some(
+    (part) =>
+      (part.startsWith(token) && LURES.has(part.slice(token.length))) ||
       // Short tokens double as word endings: "account" + "ing".
-      (token.length >= 4 && parts.includes(lure + token)),
+      (token.length >= 4 && part.endsWith(token) && LURES.has(part.slice(0, -token.length))),
   );
 }
 
-function inspectName(brand: Brand, token: string, name: string): Kind | undefined {
-  const parts = words(name);
-  const found = runs(parts);
-  if (looksLike(found, token)) return "lookalike";
+function inspectName(brand: Brand, token: string, name: Label): Kind | undefined {
+  const { parts, runs, squashed } = name;
+  if (looksLike(runs, token)) return "lookalike";
 
-  const exact = found.find((run) => run.text === token);
+  const exact = runs.find((run) => run.text === token);
   if (isGluedToLure(parts, token) || (exact && hasLure(exact.rest))) return "lure";
   // "paypal-com" and "olx-ua" imitate the full address.
   if (exact?.rest.includes("com")) return "lure";
@@ -112,24 +141,26 @@ function inspectName(brand: Brand, token: string, name: string): Kind | undefine
   if (exact) return "mention";
   if (brand.wholeWord) return undefined;
 
-  const squashed = parts.join("");
-  if (squashed.includes(token)) {
-    const rest = squashed.replace(token, "-");
+  if (squashed.text.includes(token)) {
+    const rest = squashed.text.replace(token, "-");
     return LURE_WORDS.some((lure) => rest.includes(lure)) ? "lure" : "mention";
   }
-  const mergeIL = token.length >= 6;
-  if (skeleton(squashed, mergeIL).includes(skeleton(token, mergeIL))) return "lookalike";
-  const typo = found.find(({ text }) => !NOT_TYPOS.has(text) && isOneEditApart(text, token));
+  if (shape(squashed, token).includes(tokenShape(token))) return "lookalike";
+  const typo = runs.find(({ text }) => !NOT_TYPOS.has(text) && isOneEditApart(text, token));
   if (typo) return hasLure(typo.rest) ? "lure" : "typo";
   return undefined;
 }
 
-function inspectSubdomains(brand: Brand, token: string, host: HostParts): Kind | undefined {
-  const found = host.subdomains.flatMap((label) => runs(words(label)));
-  if (looksLike(found, token)) return "lookalike";
-  if (host.subdomains.some((label) => isGluedToLure(words(label), token))) return "lure";
-  if (!found.some((run) => run.text === token)) return undefined;
-  if (hasLure(words(host.name))) return "lure";
+function inspectSubdomains(
+  brand: Brand,
+  token: string,
+  name: Label,
+  subdomains: Label[],
+): Kind | undefined {
+  if (subdomains.some(({ runs }) => looksLike(runs, token))) return "lookalike";
+  if (subdomains.some(({ parts }) => isGluedToLure(parts, token))) return "lure";
+  if (!subdomains.some(({ runs }) => runs.some((run) => run.text === token))) return undefined;
+  if (hasLure(name.parts)) return "lure";
   return brand.commonWord ? undefined : "subdomain";
 }
 
@@ -143,12 +174,15 @@ export function findImpersonation(parts: HostParts): Impersonation | undefined {
   const owner = BRANDS.find((brand) => isOfficial(brand, host));
   // A brand's own site may mention other brands, such as "paypal" on a Google support host.
   if (owner && !CUSTOMER_SUBDOMAINS.has(host.parent)) return undefined;
+  const name = readLabel(host.name);
+  const subdomains = host.subdomains.map(readLabel);
   const found: Impersonation[] = [];
   for (const brand of BRANDS) {
     if (brand === owner) continue;
     if (embedsDomain(brand, host)) found.push({ brand, kind: "embedded" });
     for (const token of brand.tokens) {
-      const kind = inspectName(brand, token, host.name) ?? inspectSubdomains(brand, token, host);
+      const kind =
+        inspectName(brand, token, name) ?? inspectSubdomains(brand, token, name, subdomains);
       if (kind) found.push({ brand, kind });
     }
   }

@@ -9,6 +9,11 @@
 - [x] Add automated tests and CI.
 - [x] Test unpacked extension in Chromium.
 
+## Telegram bot
+
+- [x] Answer forwarded messages and links.
+- [ ] Deploy and try it with a small group of people.
+
 ## Later exploration
 
 - Email context and brand impersonation detection.

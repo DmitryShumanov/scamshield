@@ -1,0 +1,41 @@
+name: Deploy bot
+on:
+  workflow_dispatch:
+concurrency:
+  group: deploy-bot
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - name: Create a new webhook secret
+        run: |
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          echo "WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV"
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+        run: |
+          npm run bot:deploy
+          printf %s "$WEBHOOK_SECRET" | npx wrangler secret put WEBHOOK_SECRET --config bot/wrangler.jsonc
+          url=$(jq -rs '[.[] | select(.type == "deploy") | .targets[]?] | first // empty' "$WRANGLER_OUTPUT_FILE_PATH")
+          test -n "$url"
+          echo "WEBHOOK_URL=$url" >> "$GITHUB_ENV"
+      - name: Connect Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: npm run bot:register

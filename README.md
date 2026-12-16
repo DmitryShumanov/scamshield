@@ -32,6 +32,10 @@ Brands come from lists for [global services](src/brands/global.ts), [Romania](sr
 
 Known limits: brands outside these lists, brand names that appear only in the path, and deceptive sites with ordinary names are not detected. Some are tracked as `KNOWN_MISSES` in [the fixtures](src/fixtures.ts).
 
+## Telegram bot
+
+The same rules also run as a Telegram bot: forward a message or paste a link and get an explanation in your language. It works on phones, where browser extensions mostly do not. See [bot/README.md](bot/README.md).
+
 ## Try it
 
 1. With Node.js 22, run `npm ci` and `npm run build`.
