@@ -6,7 +6,34 @@ ScamShield is an early-stage open-source browser extension project designed to h
 
 ## Project status
 
-Planning and prototyping. No production-ready protection is available yet.
+Working prototype. It inspects addresses only, knows a short list of brands and must not be your only protection.
+
+<img src="docs/images/popup.png" alt="ScamShield popup warning that an address starting with paypal.com actually belongs to secure-login.xyz" width="360" />
+
+## What it checks
+
+Everything runs locally. ScamShield never opens the link and sends nothing anywhere.
+
+| Check | Example | Result |
+| --- | --- | --- |
+| Brand domain used as a subdomain | `paypal.com.secure-login.xyz` | Warning |
+| Lookalike characters | `paypa1.com`, `rnicrosoft.com`, Cyrillic letters | Warning |
+| Brand name next to words like “login” | `secure-paypal-login.top` | Warning |
+| Login information hiding the host | `https://paypal.com@other.example` | Warning |
+| Redirect to a suspicious address | `google.com/url?q=https://paypa1.com` | Warning |
+| Misspelled or unlisted brand domain | `gooogle.com`, `paypal.top` | Notice |
+| Redirect to another site, short links | `bit.ly/3abcd` | Notice |
+| HTTP, IP addresses | `http://203.0.113.7` | Notice |
+
+Warnings and notices change the verdict. Info items only add context. The popup always shows the registrable domain in bold, because that is the part that tells you who runs the site.
+
+Known limits: brands outside [the list](src/brands.ts), brand names that appear only in the path, and deceptive sites with ordinary names are not detected. Some are tracked as `KNOWN_MISSES` in [the fixtures](src/fixtures.ts).
+
+## Try it
+
+1. With Node.js 22, run `npm ci` and `npm run build`.
+2. Open `chrome://extensions` and enable developer mode.
+3. Choose “Load unpacked” and select the `dist` directory.
 
 ## MVP goals
 
@@ -15,9 +42,9 @@ Planning and prototyping. No production-ready protection is available yet.
 - Distinguish suspicious signals from confirmed malicious activity.
 - Avoid transmitting browsing history or personal data by default.
 
-## Planned stack
+## Stack
 
-TypeScript, Manifest V3, local detection rules and automated tests. Chromium first; Firefox compatibility later.
+TypeScript, Manifest V3, local detection rules and automated tests. The only runtime dependency is [tldts](https://github.com/remusao/tldts), which bundles the Public Suffix List. Chromium first; Firefox compatibility later.
 
 ## Contributing
 
