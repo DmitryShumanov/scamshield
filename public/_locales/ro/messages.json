@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Verifică local adresele suspecte, fără să deschizi linkul."
+  },
+  "action": {
+    "message": "Verifică acest link"
+  }
+}

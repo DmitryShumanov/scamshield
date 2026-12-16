@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Lokalnie sprawdza podejrzane adresy bez otwierania linku."
+  },
+  "action": {
+    "message": "Sprawdź ten link"
+  }
+}
